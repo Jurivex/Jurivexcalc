@@ -185,14 +185,16 @@ function update(){
   current=null;['gross','net','costOut','taxOut','extraOut','totalOut','absorb','loss','entryOut','parcelOut','roundHint'].forEach(id=>setText(id,'—'));$('breakdown').replaceChildren();['netBar','costBar','taxBar'].forEach(id=>$(id).style.width='0');setText('error',e.message);$('save').disabled=true;$('copy').disabled=true;$('print').disabled=true;
  }
  persistDraft();
+ if(typeof window.jurivexOnCalculate==='function')window.jurivexOnCalculate();
 }
 function openPage(id){
  if(id!=='proposal')document.body.classList.remove('print-proposal');
- const names={calc:['Calculadora de honorários','Precifique seu trabalho e preserve sua remuneração líquida.'],catalog:['Tabela de honorários','Consulte valores e parâmetros para cada serviço.'],history:['Simulações salvas','Reabra os cálculos de precificação feitos neste dispositivo.'],tools:['Ferramentas de precificação','Planeje sua remuneração, tributos e parcerias.'],proposal:['Proposta profissional','Prepare um documento para encaminhar ao cliente.'],versions:['Atualizações','Consulte o histórico de versões do Jurivex.']};
+ const names={calc:['Calculadora de honorários','Precifique seu trabalho e preserve sua remuneração líquida.'],catalog:['Tabela de honorários','Consulte valores e parâmetros para cada serviço.'],history:['Simulações salvas','Reabra os cálculos de precificação feitos neste dispositivo.'],tools:['Ferramentas de precificação','Planeje sua remuneração, tributos e parcerias.'],proposal:['Proposta profissional','Prepare um documento para encaminhar ao cliente.'],versions:['Atualizações','Consulte o histórico de versões do Jurivex.'],negotiation:['Negociação','Simule descontos preservando os honorários líquidos.'],office:['Meu escritório','Reutilize seus dados e preferências.'],templates:['Favoritos e modelos','Reaproveite cenários de precificação.'],contract:['Contrato de honorários','Prepare uma minuta a partir da sua proposta.'],receipts:['Recebimentos','Controle parcelas e pagamentos de honorários.'],backup:['Backup e Excel','Exporte e restaure os dados locais.']};
  document.querySelectorAll('.page').forEach(e=>e.hidden=e.id!==id);document.querySelectorAll('nav button').forEach(e=>{e.classList.toggle('active',e.dataset.page===id);e.setAttribute('aria-current',e.dataset.page===id?'page':'false')});setText('pageTitle',names[id][0]);setText('pageDesc',names[id][1]);
  if(id==='history')renderHistory();
  if(id==='catalog')renderCatalog();
  if(id==='proposal'&&typeof renderProposal==='function')renderProposal();
+ if(typeof window.jurivexOnPage==='function')window.jurivexOnPage(id);
  window.scrollTo({top:0,behavior:'instant'});
 }
 function selectRow(row){

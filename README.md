@@ -9,3 +9,13 @@ Calculadora pública de precificação de honorários advocatícios, independent
 - O cálculo tributário é estimativo; revise as normas e fontes antes de alterar as alíquotas. As tabelas de SP e PR são seleções, não cópias completas, e as referências das demais seccionais podem ser cadastradas manualmente.
 
 Criado por Éder Papani. Todos os direitos reservados.
+
+## Versão 2.1 — fluxo de honorários
+
+- **Meu escritório**: perfil reutilizável, seccional preferida, margem de alerta e parâmetros de precificação salvos. O perfil preenche propostas e minutas; os parâmetros tributários são reaplicados pelo usuário, para preservar o rascunho existente.
+- **Negociação**: importa uma simulação e calcula o líquido após desconto pelas mesmas incidências do cálculo principal, compara a meta e apresenta alertas sobre a referência da OAB. Não é certificação de conformidade fiscal ou ética.
+- **Proposta → minuta → recebimentos**: reaproveita os dados e valores; minuta editável e impressão em PDF pelo navegador. A programação de recebimentos exige conferência das datas e percentuais, e os pagamentos são registrados manualmente. Os desembolsos e tributos não são contabilizados no controle de parcelas.
+- **Favoritos e modelos**: guardam os parâmetros da simulação; recalcule referências e alíquotas antes de reutilizar.
+- **Backup/Excel**: backup JSON versionado com validação e confirmação antes da substituição dos dados; exportação XLSX local com abas de contratos, parcelas, simulações, modelos e referências manuais. O relatório não é importável como backup.
+- Os dados são mantidos apenas no dispositivo, sem sincronização, sem conta e sem envio a servidores. Os rascunhos de proposta e contrato ficam em memória e não integram o backup. Identifique clientes por código quando conveniente e proteja o arquivo de backup. O modelo de contrato é uma minuta para revisão profissional; o Jurivex não realiza assinatura eletrônica.
+- Foram preservadas as chaves locais da versão anterior e as fórmulas tributárias originais. Esta versão não altera a base de alíquotas e referências da OAB. Confirme normas e tabelas vigentes.

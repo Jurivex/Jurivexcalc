@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='2.0.0';
+const VERSION='2.1.0';
 const releaseStore='jurivex-theme-v2';
 const asMoney=x=>Math.round((x+Number.EPSILON)*100)/100;
 const nonnegative=(...xs)=>{if(xs.some(x=>!Number.isFinite(x)||x<0))throw Error('Informe valores válidos e não negativos.')};
@@ -101,12 +101,12 @@ $('addPartner').onclick=()=>{if($('partners').children.length>=12){showToast('Li
 $('splitImport').onclick=()=>{if(!current){showToast('Faça primeiro um cálculo válido.');return}$('splitGross').value=asMoney(current.gross);$('splitTax').value=asMoney(current.tax);$('splitCosts').value=asMoney(num('cost'));computeSplit();showToast('Valores importados.')};
 function localDate(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function displayDate(v){return v?v.split('-').reverse().join('/'):'a combinar'}
-const propIds=['propLawyer','propOab','propClient','propDate','propService','propAmount','propExpenses','propTerms','propValid','propNotes'];
+const propIds=['propLawyer','propOab','propContact','propClient','propDate','propService','propAmount','propExpenses','propTerms','propValid','propNotes'];
 $('propDate').value=localDate();
 function renderProposal(){
  const get=id=>$(id).value.trim();
  setText('previewLawyer',get('propLawyer')||'Advogado / escritório');
- setText('previewOab',get('propOab'));setText('previewDate',displayDate(get('propDate')));
+ setText('previewOab',get('propOab'));setText('previewContact',get('propContact'));setText('previewDate',displayDate(get('propDate')));
  setText('previewClient',get('propClient')||'—');setText('previewService',get('propService')||'—');setText('previewTerms',get('propTerms')||'A combinar');setText('previewNotes',get('propNotes'));$('previewNotesWrap').hidden=!get('propNotes');
  setText('previewValid',displayDate(get('propValid')));
  const amount=num('propAmount'),extra=num('propExpenses');setText('previewAmount',brl(amount));setText('previewExpenses',brl(extra));setText('previewTotal',brl(amount+extra));
