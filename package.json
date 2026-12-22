@@ -1,0 +1,9 @@
+{
+  "name": "jurivex-honorarios",
+  "version": "3.0.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {"start":"node backend/server.cjs","test":"node --test backend/server.test.cjs"},
+  "engines":{"node":">=22"},
+  "dependencies":{"@supabase/supabase-js":"^2.90.0"}
+}

@@ -78,7 +78,7 @@ const prRaw=[
 const ufs={AC:'Acre',AL:'Alagoas',AP:'Amapá',AM:'Amazonas',BA:'Bahia',CE:'Ceará',DF:'Distrito Federal',ES:'Espírito Santo',GO:'Goiás',MA:'Maranhão',MT:'Mato Grosso',MS:'Mato Grosso do Sul',MG:'Minas Gerais',PA:'Pará',PB:'Paraíba',PR:'Paraná',PE:'Pernambuco',PI:'Piauí',RJ:'Rio de Janeiro',RN:'Rio Grande do Norte',RS:'Rio Grande do Sul',RO:'Rondônia',RR:'Roraima',SC:'Santa Catarina',SP:'São Paulo',SE:'Sergipe',TO:'Tocantins'};
 const sourceLinks={SP:'https://www.oabsp.org.br/post/4/24-03-14-1115-tabela-de-honorarios',PR:'https://portal.oabpr.org.br/legislacao/assunto/tabela-honorarios',RJ:'https://www.oabrj.org.br/tabela-honorarios',};
 const directory='https://www.oab.org.br/ouvidoria/nasseccionais';
-let manualRows=[];try{const raw=JSON.parse(localStorage.getItem('jurivex-refs-v2')||'[]');if(Array.isArray(raw))manualRows=raw.filter(r=>r&&typeof r.name==='string'&&ufs[r.uf]&&Number.isFinite(r.min)&&Number.isFinite(r.pct));}catch{}
+let manualRows=[];try{const raw=JSON.parse(localStorage.getItem(storageKey('jurivex-refs-v2'))||'[]');if(Array.isArray(raw))manualRows=raw.filter(r=>r&&typeof r.name==='string'&&ufs[r.uf]&&Number.isFinite(r.min)&&Number.isFinite(r.pct));}catch{}
 let rows=[...spRaw,{...freeRow}],areas=[];
 const $=id=>document.getElementById(id), num=id=>{const v=$(id).value;return v===''?0:Number(v)}, brl=x=>Number(x).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}), pct=x=>Number(x).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%';
 const dataIds=['uf','tableYear','area','service','economic','pct','desired','cost','extra','regime','rbt','cbs','ibs','iss','das','other','entry','installments'];
@@ -86,9 +86,9 @@ let selected=rows.find(r=>r.id==='1.11'), current=null, timer;
 function showToast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('toast').classList.remove('show'),2400)}
 function makeOption(v,t){const o=document.createElement('option');o.value=v;o.textContent=t;return o}
 function setText(id,t){$(id).textContent=t}
-function getSaved(){try{return JSON.parse(localStorage.getItem('jurivex-hist-v1')||'[]')}catch{return []}}
+function getSaved(){try{return JSON.parse(localStorage.getItem(storageKey('jurivex-hist-v1'))||'[]')}catch{return []}}
 function getValues(){return {...Object.fromEntries(dataIds.map(k=>[k,$(k).value])),...(selected?.manual?{reference:selected}:{})}}
-function persistDraft(){try{localStorage.setItem('jurivex-draft-v1',JSON.stringify(getValues()))}catch{}}
+function persistDraft(){try{localStorage.setItem(storageKey('jurivex-draft-v1'),JSON.stringify(getValues()))}catch{}}
 function populateSelectors(){
  for(const id of ['uf','catalogUF']){$(id).replaceChildren(...Object.entries(ufs).map(([uf,name])=>makeOption(uf,uf+' — '+name)));$(id).value='SP'}
  for(const id of ['tableYear','catalogYear']){$(id).replaceChildren(...Array.from({length:21},(_,i)=>makeOption(String(2035-i),String(2035-i))));$(id).value='2026'}
@@ -158,14 +158,23 @@ function updateRegime(reset=true){
 function appendAmount(label,val){
  const div=document.createElement('div');div.className='amount-row';const a=document.createElement('span'),b=document.createElement('b');a.textContent=label;b.textContent=brl(val);div.append(a,b);$('breakdown').append(div);
 }
+let calculationTimer,calculationSeq=0,calculationAbort=null;
 function update(){
- updateReference();
+ updateReference();persistDraft();current=null;
+ ['save','copy','print','makeProposal'].forEach(id=>$(id).disabled=true);
+ setText('error','Atualizando cálculo…');setText('gross','Calculando…');
+ clearTimeout(calculationTimer);if(calculationAbort)calculationAbort.abort();
+ const seq=++calculationSeq;calculationTimer=setTimeout(()=>calculateRemote(seq),180);
+}
+async function calculateRemote(seq){
+ calculationAbort=new AbortController();
+
  const regime=$('regime').value;
  const input={desired:num('desired'),cost:num('cost'),extra:num('extra'),cbs:regime==='simples'?0:num('cbs'),ibs:regime==='simples'?0:num('ibs'),iss:regime==='simples'?0:num('iss'),das:regime==='regular'?0:num('das'),other:num('other')};
  try{
   if(num('pct')<0||num('pct')>100||num('economic')<0)throw new Error('Verifique o valor econômico e percentual aplicado.');
   if(regime==='simples'&&num('rbt')<0)throw new Error('RBT12 não pode ser negativa.');
-  current=quote(input);
+  const result=await secureQuote(input,calculationAbort.signal);if(seq!==calculationSeq)return;current=result;
   setText('gross',brl(current.gross));setText('net',brl(current.net));setText('costOut',brl(input.cost));setText('taxOut',brl(current.tax));setText('extraOut',brl(input.extra));setText('totalOut',brl(current.total));
   setText('absorb',brl(current.absorb)+' líquidos');setText('loss','Redução estimada de '+brl(current.loss)+' em relação à meta.');
   const denom=current.gross||1;
@@ -180,9 +189,10 @@ function update(){
   const entry=Math.round(current.gross*ep)/100,saldo=Math.round((current.gross-entry)*100),each=Math.floor(saldo/n),last=saldo-each*(n-1);
   setText('entryOut',brl(entry));setText('parcelLabel',n+' parcela'+(n===1?'':'s')+' do saldo');setText('parcelOut',brl(each/100));
   setText('roundHint',last!==each?'Última parcela: '+brl(last/100)+' (ajuste de centavos). Despesas separadas não incluídas.':'Sem juros. Despesas separadas não incluídas.');
-  setText('error','');$('save').disabled=false;$('copy').disabled=false;$('print').disabled=false;
+  setText('error','');['save','copy','print','makeProposal'].forEach(id=>$(id).disabled=false);
  }catch(e){
-  current=null;['gross','net','costOut','taxOut','extraOut','totalOut','absorb','loss','entryOut','parcelOut','roundHint'].forEach(id=>setText(id,'—'));$('breakdown').replaceChildren();['netBar','costBar','taxBar'].forEach(id=>$(id).style.width='0');setText('error',e.message);$('save').disabled=true;$('copy').disabled=true;$('print').disabled=true;
+  if(seq!==calculationSeq||e.name==='AbortError')return;
+  current=null;['gross','net','costOut','taxOut','extraOut','totalOut','absorb','loss','entryOut','parcelOut','roundHint'].forEach(id=>setText(id,'—'));$('breakdown').replaceChildren();['netBar','costBar','taxBar'].forEach(id=>$(id).style.width='0');setText('error',e.message);['save','copy','print','makeProposal'].forEach(id=>$(id).disabled=true);
  }
  persistDraft();
 }
@@ -228,14 +238,14 @@ function renderHistory(){
   const row=document.createElement('div');row.className='history-row';const info=document.createElement('div'),strong=document.createElement('strong'),small=document.createElement('small');strong.textContent=item.name;small.textContent=new Date(item.date).toLocaleString('pt-BR');info.append(strong,small);
   const val=document.createElement('strong');val.textContent=brl(item.gross);const actions=document.createElement('div');actions.className='history-actions';
   const open=document.createElement('button');open.className='soft';open.textContent='Reabrir';open.onclick=()=>{restore(item.values);openPage('calc')};
-  const del=document.createElement('button');del.className='delete-btn';del.textContent='Excluir';del.onclick=()=>{try{localStorage.setItem('jurivex-hist-v1',JSON.stringify(getSaved().filter(i=>i.id!==item.id)));renderHistory()}catch{showToast('Não foi possível excluir.')}};
+  const del=document.createElement('button');del.className='delete-btn';del.textContent='Excluir';del.onclick=()=>{try{localStorage.setItem(storageKey('jurivex-hist-v1'),JSON.stringify(getSaved().filter(i=>i.id!==item.id)));renderHistory()}catch{showToast('Não foi possível excluir.')}};
   actions.append(open,del);row.append(info,val,actions);dest.append(row);
  }
 }
-$('save').onclick=()=>{if(!current)return;try{const list=getSaved();list.unshift({id:Date.now()+'-'+Math.random().toString(36).slice(2),date:new Date().toISOString(),name:selected.name,gross:current.gross,values:getValues()});localStorage.setItem('jurivex-hist-v1',JSON.stringify(list.slice(0,100)));showToast('Simulação salva neste dispositivo.')}catch{showToast('O navegador não permitiu salvar.')}};
+$('save').onclick=()=>{if(!current)return;try{const list=getSaved();list.unshift({id:Date.now()+'-'+Math.random().toString(36).slice(2),date:new Date().toISOString(),name:selected.name,gross:current.gross,values:getValues()});localStorage.setItem(storageKey('jurivex-hist-v1'),JSON.stringify(list.slice(0,100)));showToast('Simulação salva neste dispositivo.')}catch{showToast('O navegador não permitiu salvar.')}};
 $('copy').onclick=async()=>{if(!current)return;const lines=['JURIVEX — SIMULAÇÃO DE HONORÁRIOS',selected.name,'Referência OAB/'+selected.uf+' '+selected.year+': '+(selected.id!=='Livre'?brl(refAmount()):'valor livre'),'Regime: '+$('regime').selectedOptions[0].textContent,'Honorários líquidos estimados: '+brl(current.net),'Custos próprios: '+brl(num('cost')),'Tributos e reservas estimados: '+brl(current.tax),'Preço do serviço: '+brl(current.gross),'Despesas separadas: '+brl(num('extra')),'Total da proposta: '+brl(current.total),'Simulação preliminar; sujeita a confirmação do enquadramento.'];try{await navigator.clipboard.writeText(lines.join('\n'));showToast('Resumo copiado.')}catch{const t=document.createElement('textarea');t.value=lines.join('\n');document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();showToast(ok?'Resumo copiado.':'Não foi possível copiar neste navegador.')}};
 $('print').onclick=()=>window.print();
-$('clear').onclick=()=>{if(confirm('Excluir todas as simulações deste navegador?')){try{localStorage.removeItem('jurivex-hist-v1');renderHistory()}catch{showToast('Não foi possível limpar.')}}};
+$('clear').onclick=()=>{if(confirm('Excluir todas as simulações deste navegador?')){try{localStorage.removeItem(storageKey('jurivex-hist-v1'));renderHistory()}catch{showToast('Não foi possível limpar.')}}};
 $('useRef').onclick=()=>{$('desired').value=refAmount().toFixed(2);update()};
 $('area').onchange=()=>{updateServices();updateService(true)};
 $('service').onchange=()=>updateService(true);
@@ -246,8 +256,8 @@ $('search').oninput=renderCatalog;
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>openPage(b.dataset.page));
 $('installBtn').onclick=()=>$('installDialog').showModal();
 $('closeDialog').onclick=$('doneDialog').onclick=()=>$('installDialog').close();
-let draft=null;try{draft=JSON.parse(localStorage.getItem('jurivex-draft-v1')||'null')}catch{}
-function saveManual(){try{localStorage.setItem('jurivex-refs-v2',JSON.stringify(manualRows));return true}catch{showToast('Referência disponível apenas nesta sessão.');return false}}
+let draft=null;try{draft=JSON.parse(localStorage.getItem(storageKey('jurivex-draft-v1'))||'null')}catch{}
+function saveManual(){try{localStorage.setItem(storageKey('jurivex-refs-v2'),JSON.stringify(manualRows));return true}catch{showToast('Referência disponível apenas nesta sessão.');return false}}
 $('uf').onchange=$('tableYear').onchange=()=>{loadTable($('uf').value,$('tableYear').value);update()};
 $('catalogUF').onchange=$('catalogYear').onchange=renderCatalog;
 $('manualForm').onsubmit=e=>{e.preventDefault();setText('manualError','');const uf=$('catalogUF').value,year=$('catalogYear').value,min=num('manualMin'),rate=num('manualPct'),name=$('manualName').value.trim(),area=$('manualArea').value.trim(),displayId=$('manualId').value.trim(),source=$('manualSource').value.trim();if(!name||!area||!displayId||!Number.isFinite(min)||!Number.isFinite(rate)||min<0||rate<0||rate>100||(!min&&!rate)){setText('manualError','Informe item, área, serviço e pelo menos um valor ou percentual válido.');return}if(source){try{if(!['https:','http:'].includes(new URL(source).protocol))throw Error()}catch{setText('manualError','Use um link HTTP ou HTTPS.');return}}const row={id:'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2),displayId,area,name,min,pct:rate,pctText:rate?pct(rate):'—',method:$('manualMethod').value,uf,year,source,manual:true};manualRows.push(row);const persisted=saveManual();if($('uf').value===uf&&$('tableYear').value===year)loadTable(uf,year,selected.id,selected.area);$('manualForm').reset();renderCatalog();if(persisted)showToast('Referência cadastrada neste navegador.')};

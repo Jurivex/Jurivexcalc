@@ -1,13 +1,21 @@
 'use strict';
-const VERSION='2.0.0';
-const releaseStore='jurivex-theme-v2';
+const VERSION='3.0.0';
+const releaseStore=storageKey('jurivex-theme-v2');
 const asMoney=x=>Math.round((x+Number.EPSILON)*100)/100;
 const nonnegative=(...xs)=>{if(xs.some(x=>!Number.isFinite(x)||x<0))throw Error('Informe valores válidos e não negativos.')};
 function inputNumbers(...ids){return ids.map(num)}
 function metric(label,value,detail){const el=document.createElement('div');el.className='metric';const a=document.createElement('small'),b=document.createElement('strong'),c=document.createElement('p');a.textContent=label;b.textContent=value;c.textContent=detail||'';el.append(a,b,c);return el}
 function resultCards(id,items){$(id).replaceChildren(...items.map(x=>metric(...x)))}
 function showError(id,err,results){setText(id,err?.message||'');if(err&&results)$(results).replaceChildren()}
-function runTool(fn,err,result){try{fn();showError(err,null)}catch(e){showError(err,e,result)}}
+const toolRequests={};
+function runTool(name,payload,render,err,result){
+ const previous=toolRequests[name];if(previous){clearTimeout(previous.timer);previous.abort.abort()}
+ const task={abort:new AbortController()};toolRequests[name]=task;$(result).replaceChildren();setText(err,'Calculando…');
+ task.timer=setTimeout(async()=>{
+  try{const data=await secureCalculation('/api/tools/'+name,payload,task.abort.signal);if(toolRequests[name]!==task)return;render(data);showError(err,null)}
+  catch(e){if(toolRequests[name]!==task||e.name==='AbortError')return;showError(err,e,result)}
+ },180);
+}
 function listen(ids,fn){ids.forEach(i=>$(i).addEventListener('input',fn))}
 function setTheme(t){document.documentElement.dataset.theme=t;setText('themeToggle',t==='dark'?'☀ Tema claro':'☾ Tema escuro');$('themeToggle').setAttribute('aria-pressed',String(t==='dark'));try{localStorage.setItem(releaseStore,t)}catch{}}
 let theme='light';try{theme=localStorage.getItem(releaseStore)||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}
@@ -15,20 +23,12 @@ setTheme(theme==='dark'?'dark':'light');$('themeToggle').onclick=()=>setTheme(do
 document.querySelectorAll('[data-tool]').forEach(btn=>{btn.onclick=()=>{document.querySelectorAll('.tool-view').forEach(el=>el.hidden=el.id!=='tool-'+btn.dataset.tool);document.querySelectorAll('[data-tool]').forEach(el=>{el.classList.toggle('active',el===btn);el.setAttribute('aria-pressed',String(el===btn))})}});
 const taxIds=['taxRevenue','taxRbt','taxCbs','taxIbs','taxIss','taxCost','taxIrpf','taxInss','taxCpp','taxPresOther'];
 function computeTax(){
- runTool(()=>{
- const [rev,rbt,cbs,ibs,iss,cost,irpf,inss,cpp,other]=inputNumbers(...taxIds);
- nonnegative(rev,rbt,cbs,ibs,iss,cost,irpf,inss,cpp,other);
- if(cbs+ibs>100||iss>=100||irpf>=100)throw Error('Verifique os limites dos percentuais.');
- const outside=rev*(1-iss/100)*(cbs+ibs)/100,issTax=rev*iss/100,regularInvoice=rev+outside;
- const autoTax=outside+issTax+rev*irpf/100+inss;
- const das=dasRate(rbt),simpleTax=das===null?null:rev*das/100+cpp;
- const presBase=rev*.32,additional=Math.max(0,presBase*3-60000)*.1/3;
- const presTax=outside+issTax+presBase*(.15+.09)+additional+other;
- const info=(invoice,tax)=>'Faturado: '+brl(invoice)+' · Tributos/reservas: '+brl(tax)+' · Custos: '+brl(cost);
+ runTool('tax',{values:inputNumbers(...taxIds)},d=>{
+ const info=(invoice,tax)=>'Faturado: '+brl(invoice)+' · Tributos/reservas: '+brl(tax)+' · Custos: '+brl(d.cost);
  resultCards('taxResults',[
- ['Autônomo / PF',brl(regularInvoice-autoTax-cost),info(regularInvoice,autoTax)],
- ['Simples Nacional · Anexo IV',simpleTax===null?'Fora do escopo':brl(rev-simpleTax-cost),simpleTax===null?'RBT12 acima de R$ 3,6 milhões. Informe sua situação à contabilidade.':info(rev,simpleTax)+' · DAS '+pct(das)],
- ['Lucro presumido',rev*12>5000000?'Fora do escopo':brl(regularInvoice-presTax-cost),rev*12>5000000?'Modelo limitado à receita anual de até R$ 5 milhões.':info(regularInvoice,presTax)+' · Adicional IRPJ: '+brl(additional)]
+ ['Autônomo / PF',brl(d.autoNet),info(d.invoice,d.autoTax)],
+ ['Simples Nacional · Anexo IV',d.simpleNet===null?'Fora do escopo':brl(d.simpleNet),d.simpleNet===null?'RBT12 acima de R$ 3,6 milhões. Informe sua situação à contabilidade.':info(d.rev,d.simpleTax)+' · DAS '+pct(d.das)],
+ ['Lucro presumido',d.presNet===null?'Fora do escopo':brl(d.presNet),d.presNet===null?'Modelo limitado à receita anual de até R$ 5 milhões.':info(d.invoice,d.presTax)+' · Adicional IRPJ: '+brl(d.additional)]
  ]);
  },'taxError','taxResults')
 }
@@ -37,18 +37,15 @@ const hourIds=['hourCost','hourTarget','hourDays','hourDaily','hourBillable','ho
 let hourCalc=null;
 function computeHour(){
  hourCalc=null;$('hourApply').disabled=true;setText('hourJobOut','');
- runTool(()=>{
- const [cost,target,days,daily,billable,tax,job]=inputNumbers(...hourIds);nonnegative(cost,target,days,daily,billable,tax,job);
- if(days<=0||days>31||daily<=0||daily>24||billable<=0||billable>100||tax>=100)throw Error('Verifique dias, horas, tempo faturável e tributos.');
- const hours=days*daily*billable/100,net=target/hours,allocated=cost/hours,price=(net+allocated)/(1-tax/100);
- hourCalc={desired:net*job,cost:allocated*job};
+ runTool('hour',{values:inputNumbers(...hourIds)},d=>{
+ hourCalc={desired:d.desired,cost:d.cost};
  resultCards('hourResults',[
- ['Horas faturáveis por mês',hours.toLocaleString('pt-BR',{maximumFractionDigits:2})+' h','Horas efetivamente cobradas'],
- ['Custo fixo por hora',brl(allocated),'Rateio mensal dos custos'],
- ['Meta líquida por hora',brl(net),'Remuneração pretendida'],
- ['Preço recomendado por hora',brl(Math.ceil((price-1e-8)*100)/100),'Inclui reserva tributária estimada']
+ ['Horas faturáveis por mês',d.hours.toLocaleString('pt-BR',{maximumFractionDigits:2})+' h','Horas efetivamente cobradas'],
+ ['Custo fixo por hora',brl(d.allocated),'Rateio mensal dos custos'],
+ ['Meta líquida por hora',brl(d.net),'Remuneração pretendida'],
+ ['Preço recomendado por hora',brl(d.price),'Inclui reserva tributária estimada']
  ]);
- setText('hourJobOut','Estimativa do serviço: '+brl(Math.ceil((price*job-1e-8)*100)/100)+' · '+job.toLocaleString('pt-BR')+' h.');
+ setText('hourJobOut','Estimativa do serviço: '+brl(d.jobPrice)+' · '+d.job.toLocaleString('pt-BR')+' h.');
  $('hourApply').disabled=false;
  },'hourError','hourResults')
 }
@@ -57,18 +54,15 @@ $('hourApply').onclick=()=>{if(!hourCalc)return;$('desired').value=asMoney(hourC
 const successIds=['successFixed','successBenefit','successPct','successTax','successCosts','successSuc'];
 function computeSuccess(){
  setText('successWarn','');
- runTool(()=>{
- const [fixed,benefit,rate,tax,cost,suc]=inputNumbers(...successIds);nonnegative(fixed,benefit,rate,tax,cost,suc);
- if(rate>100||tax>=100)throw Error('Percentuais inválidos.');
- const success=asMoney(benefit*rate/100),total=fixed+success,net=x=>x*(1-tax/100)-cost;
+ runTool('success',{values:inputNumbers(...successIds)},d=>{
  resultCards('successResults',[
- ['Honorários fixos',brl(fixed),'Valor contratado independentemente do êxito'],
- ['Honorários de êxito',brl(success),'Condicionados ao resultado'],
- ['Total bruto em caso de êxito',brl(total),'Fixo + êxito (sem sucumbência)'],
- ['Líquido sem êxito',brl(net(fixed)),'Após tributos e custos estimados'],
- ['Líquido com êxito',brl(net(total)),'Após tributos e custos estimados']
+ ['Honorários fixos',brl(d.fixed),'Valor contratado independentemente do êxito'],
+ ['Honorários de êxito',brl(d.success),'Condicionados ao resultado'],
+ ['Total bruto em caso de êxito',brl(d.total),'Fixo + êxito (sem sucumbência)'],
+ ['Líquido sem êxito',brl(d.netFixed),'Após tributos e custos estimados'],
+ ['Líquido com êxito',brl(d.netSuccess),'Após tributos e custos estimados']
  ]);
- setText('successWarn',benefit>0&&total+suc>benefit?'Atenção: honorários contratuais mais sucumbência simulada excedem o proveito econômico. Revise a contratação e o limite ético aplicável à quota litis.':'O cálculo não certifica regularidade ética. Confirme moderação, razoabilidade, proveito econômico real e sucumbência antes de contratar.');
+ setText('successWarn',d.warn?'Atenção: honorários contratuais mais sucumbência simulada excedem o proveito econômico. Revise a contratação e o limite ético aplicável à quota litis.':'O cálculo não certifica regularidade ética. Confirme moderação, razoabilidade, proveito econômico real e sucumbência antes de contratar.');
  },'successError','successResults')
 }
 listen(successIds,computeSuccess);
@@ -83,17 +77,9 @@ function addPartner(name='',share=0){
  first.append(a,n);second.append(b,p);row.append(first,second,del);$('partners').append(row);n.oninput=p.oninput=computeSplit;
 }
 function computeSplit(){
- runTool(()=>{
- const [gross,tax,cost]=inputNumbers('splitGross','splitTax','splitCosts');nonnegative(gross,tax,cost);
  const list=Array.from(document.querySelectorAll('.partner-row')).map((el,i)=>({name:el.querySelector('.partner-name').value.trim()||'Parceiro '+(i+1),share:Number(el.querySelector('.partner-share').value)}));
- if(list.some(a=>!Number.isFinite(a.share)||a.share<0||a.share>100))throw Error('Participações devem ficar entre zero e 100%.');
- if(Math.abs(list.reduce((sum,a)=>sum+a.share,0)-100)>1e-7)throw Error('As participações devem somar 100%. Soma atual: '+pct(list.reduce((sum,a)=>sum+a.share,0)));
- if(tax+cost>gross+1e-8)throw Error('Tributos e custos superam os honorários recebidos.');
- const cents=Math.round((gross-tax-cost)*100),allocations=list.map(a=>({cents:Math.floor(cents*a.share/100),fraction:(cents*a.share/100)%1}));
- let left=cents-allocations.reduce((sum,a)=>sum+a.cents,0);
- const order=allocations.map((a,i)=>({fraction:a.fraction,i})).sort((a,b)=>b.fraction-a.fraction);
- for(let i=0;i<left;i++)allocations[order[i%order.length].i].cents++;
- resultCards('splitResults',[['Total líquido a dividir',brl(cents/100),'Após tributos e custos'],...list.map((a,i)=>[a.name,brl(allocations[i].cents/100),pct(a.share)+' do valor líquido'])]);
+ runTool('split',{values:inputNumbers('splitGross','splitTax','splitCosts'),shares:list.map(a=>a.share)},d=>{
+ resultCards('splitResults',[['Total líquido a dividir',brl(d.net),'Após tributos e custos'],...list.map((a,i)=>[a.name,brl(d.amounts[i]),pct(a.share)+' do valor líquido'])]);
  },'splitError','splitResults')
 }
 addPartner('Advogado 1',70);addPartner('Advogado 2',30);listen(['splitGross','splitTax','splitCosts'],computeSplit);
