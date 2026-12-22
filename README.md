@@ -19,3 +19,7 @@ Criado por Éder Papani. Todos os direitos reservados.
 - **Backup/Excel**: backup JSON versionado com validação e confirmação antes da substituição dos dados; exportação XLSX local com abas de contratos, parcelas, simulações, modelos e referências manuais. O relatório não é importável como backup.
 - Os dados são mantidos apenas no dispositivo, sem sincronização, sem conta e sem envio a servidores. Os rascunhos de proposta e contrato ficam em memória e não integram o backup. Identifique clientes por código quando conveniente e proteja o arquivo de backup. O modelo de contrato é uma minuta para revisão profissional; o Jurivex não realiza assinatura eletrônica.
 - Foram preservadas as chaves locais da versão anterior e as fórmulas tributárias originais. Esta versão não altera a base de alíquotas e referências da OAB. Confirme normas e tabelas vigentes.
+
+## Propostas em PDF · 2.1.1
+
+Em Proposta PDF, preencha advogado, cliente e escopo. Salvar PDF gera um arquivo A4 com texto selecionável no dispositivo, sem serviços externos. Em navegadores com compartilhamento de arquivos, use Compartilhar PDF → Salvar em Arquivos no iPhone. A pasta é escolhida pelo usuário ou pelo navegador. O PDF usa caracteres ocidentais WinAnsi e avisa se houver símbolos incompatíveis. O formulário continua temporário. A minuta de contrato mantém a impressão.

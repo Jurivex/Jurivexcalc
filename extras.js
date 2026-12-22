@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='2.1.0';
+const VERSION='2.1.1';
 const releaseStore='jurivex-theme-v2';
 const asMoney=x=>Math.round((x+Number.EPSILON)*100)/100;
 const nonnegative=(...xs)=>{if(xs.some(x=>!Number.isFinite(x)||x<0))throw Error('Informe valores válidos e não negativos.')};
@@ -111,7 +111,7 @@ function renderProposal(){
  setText('previewValid',displayDate(get('propValid')));
  const amount=num('propAmount'),extra=num('propExpenses');setText('previewAmount',brl(amount));setText('previewExpenses',brl(extra));setText('previewTotal',brl(amount+extra));
  let error='';if(!Number.isFinite(amount)||!Number.isFinite(extra)||amount<0||extra<0)error='Confira os valores da proposta.';else if(get('propValid')&&get('propDate')&&get('propValid')<get('propDate'))error='A validade não pode anteceder a data da proposta.';
- setText('proposalError',error);$('proposalPrint').disabled=!!error;
+ setText('proposalStatus','');setText('proposalError',error);$('proposalShare').disabled=!!error;$('proposalPrint').disabled=!!error;
 }
 listen(propIds,renderProposal);
 function importProposal(){
@@ -123,7 +123,43 @@ function importProposal(){
  renderProposal();showToast('Valores importados. Revise o escopo e as condições.');return true
 }
 $('proposalImport').onclick=importProposal;$('makeProposal').onclick=()=>{if(importProposal())openPage('proposal')};
-$('proposalPrint').onclick=()=>{renderProposal();if($('proposalPrint').disabled)return;const missing=['propLawyer','propClient','propService'].some(id=>!$(id).value.trim());if(missing){setText('proposalError','Preencha advogado/escritório, cliente e descrição dos serviços antes de gerar a proposta.');return}document.body.classList.add('print-proposal');window.print()};
+function canShareProposal(file){
+ try{return !!(navigator.share && navigator.canShare && navigator.canShare({files:[file]}))}catch{return false}
+}
+const shareProposal=$('proposalShare');
+shareProposal.hidden=typeof File==='undefined'||!canShareProposal(new File(['%PDF-1.4'],'Proposta.pdf',{type:'application/pdf'}));
+setText('proposalHelp',shareProposal.hidden?'Se o PDF abrir em uma prévia, use o menu de compartilhamento para salvar o arquivo.':'No iPhone, toque em “Compartilhar PDF” e escolha “Salvar em Arquivos” para selecionar a pasta.');
+async function exportProposal(share){
+ renderProposal();
+ if($('proposalPrint').disabled)return;
+ if(['propLawyer','propClient','propService'].some(id=>!$(id).value.trim())){
+   setText('proposalError','Preencha advogado/escritório, cliente e descrição dos serviços antes de gerar a proposta.');return;
+ }
+ try{
+   const data={disclaimer:document.querySelector('#proposalPreview .paper-disclaimer').textContent};
+   for(const key of ['Lawyer','Oab','Contact','Date','Client','Service','Amount','Expenses','Total','Terms','Valid','Notes'])data[key]=$('preview'+key).textContent;
+   const pdf=proposalPdf(data);
+   const client=data.Client.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'_').slice(0,60).replace(/^_+|_+$/g,'');
+   const name='Proposta_'+(client?client+'_':'')+($('propDate').value||localDate())+'.pdf';
+   if(share){
+     const file=new File([pdf],name,{type:'application/pdf'});
+     if(!canShareProposal(file))throw Error('Compartilhamento indisponível. Use “Salvar PDF”.');
+     await navigator.share({files:[file]});
+     return;
+   }
+   const url=URL.createObjectURL(pdf),link=document.createElement('a');
+   link.href=url;link.download=name;
+   if(!('download' in document.createElement('a'))){link.target='_blank';link.rel='noopener'}
+   document.body.append(link);
+   try{link.click()}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),120000)}
+   setText('proposalStatus','PDF gerado. Confira os downloads ou salve pela prévia do arquivo.');
+ }catch(e){
+   if(e.name==='AbortError')return;
+   setText('proposalError',e.name==='Error'?e.message:(share?'Não foi possível compartilhar. Use “Salvar PDF”.':'Não foi possível gerar o arquivo. Atualize a página após copiar os dados da proposta.'));
+ }
+}
+$('proposalPrint').onclick=()=>exportProposal(false);
+shareProposal.onclick=()=>exportProposal(true);
 window.addEventListener('afterprint',()=>document.body.classList.remove('print-proposal'));
 let remoteVersion='';
 function isNewer(v){const a=v.split('.').map(Number),b=VERSION.split('.').map(Number);if(a.length!==3||a.some(x=>!Number.isSafeInteger(x)||x<0))return false;for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}
