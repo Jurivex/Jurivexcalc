@@ -26,7 +26,10 @@ revoke all on public.jurivex_sessions from public, anon, authenticated;
 grant select,insert,update,delete on public.jurivex_accounts to service_role;
 grant select,insert,update,delete on public.jurivex_sessions to service_role;
 
-create or replace function public.jurivex_new_account()
+create schema if not exists jurivex_private;
+revoke all on schema jurivex_private from public, anon, authenticated, service_role;
+
+create or replace function jurivex_private.jurivex_new_account()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.email is not null then
@@ -36,10 +39,9 @@ begin
   return new;
 end;
 $$;
-revoke execute on function public.jurivex_new_account() from public, anon, authenticated;
-drop trigger if exists jurivex_on_auth_user_created on auth.users;
+revoke all on function jurivex_private.jurivex_new_account() from public, anon, authenticated, service_role;
 create trigger jurivex_on_auth_user_created after insert on auth.users
-for each row execute function public.jurivex_new_account();
+for each row execute function jurivex_private.jurivex_new_account();
 insert into public.jurivex_accounts(user_id,email)
 select id, lower(email) from auth.users where email is not null
 on conflict (user_id) do nothing;
