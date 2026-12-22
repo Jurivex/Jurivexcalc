@@ -31,17 +31,25 @@ Referências oficiais:
 
 ## 2. Hospedar o servidor Node.js
 
+### Implantação guiada no Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Jurivex/Jurivexcalc/tree/v3-auth)
+
+O Blueprint da branch v3-auth cria apenas um Web Service de teste no plano Free. Revise o plano e os custos antes de aprovar. Preencha SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e SUPABASE_SECRET_KEY diretamente no painel da Render. APP_ORIGIN é opcional no Render: o servidor usa automaticamente RENDER_EXTERNAL_URL; ao utilizar domínio próprio, defina APP_ORIGIN explicitamente. O deploy automático fica inicialmente desligado para permitir validação antes de publicar atualizações. Não compartilhe a chave secreta.
+
+### Configuração manual (alternativa)
+
 O GitHub Pages não hospeda o backend e seus termos restringem hospedagem de SaaS comercial. Utilize um serviço que suporte Node.js e a utilização comercial pretendida, por exemplo Render. Consulte os planos, limites e preços vigentes.
 
 1. Acesse https://dashboard.render.com/ e escolha New → Web Service.
 2. Conecte o repositório Jurivex/Jurivexcalc, selecionando a branch **v3-auth** (não main).
 3. Configure Build Command: `npm install`; Start Command: `npm start`.
 4. No painel Environment da hospedagem, configure as quatro variáveis listadas em .env.example:
-   - APP_ORIGIN: URL HTTPS exata do serviço, sem barra final.
+   - APP_ORIGIN: URL HTTPS exata do serviço, sem barra final (opcional no Render, que fornece RENDER_EXTERNAL_URL).
    - SUPABASE_URL: URL do seu projeto.
    - SUPABASE_PUBLISHABLE_KEY: chave pública (publishable).
    - SUPABASE_SECRET_KEY: chave secreta (secret), somente no servidor.
-5. Health check: `/healthz`. O programa falha na inicialização se variáveis essenciais estiverem ausentes.
+5. Health check: `/healthz`. O programa falha na inicialização se as variáveis essenciais ou ambos os endereços APP_ORIGIN e RENDER_EXTERNAL_URL estiverem ausentes.
 6. Revise o endereço gerado, atualize APP_ORIGIN e a Site URL do Supabase, conforme necessário, e redeploy.
 
 **Nunca coloque a chave secreta ou senha em código, GitHub, HTML, arquivos públicos, links ou mensagens.** Insira-a diretamente no painel de variáveis secretas do provedor. Também não use um domínio alternativo não configurado no APP_ORIGIN.

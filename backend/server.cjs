@@ -155,7 +155,8 @@ function createApp({provider,origin,secure=true}){
  });
 }
 if(require.main===module){
- const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:publishable,SUPABASE_SECRET_KEY:secret,APP_ORIGIN:origin,PORT}=process.env;
+ const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:publishable,SUPABASE_SECRET_KEY:secret,APP_ORIGIN:configuredOrigin,RENDER_EXTERNAL_URL:renderOrigin,PORT}=process.env;
+ const origin=configuredOrigin||renderOrigin;
  if(!url||!publishable||!secret||!origin||!/^https:\/\/[^/]+$/.test(origin)){console.error('Configure APP_ORIGIN (HTTPS), SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e SUPABASE_SECRET_KEY.');process.exit(1)}
  const {createProvider}=require('./provider.cjs'),provider=createProvider({url,publishable,secret,origin});
  const server=createApp({provider,origin});server.listen(Number(PORT)||3000,'0.0.0.0',()=>console.log('Jurivex 3.0 iniciado.'));
