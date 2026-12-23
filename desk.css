@@ -1,0 +1,37 @@
+.deskbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:18px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.deskbar button,#dock button{font:inherit;font-size:13px;font-weight:650;background:transparent;color:var(--muted);border:0;border-radius:9px;padding:9px 11px}
+.deskbar button:hover,.deskbar button[aria-pressed=true],#dock .selected{background:var(--mint);color:var(--accent)}
+#findAll{margin-right:auto}.deskbar button:disabled{opacity:.5}
+#dock{display:none}#backupNudge{margin:0 0 16px}#backupNudge button{padding:6px 10px}
+.deskpage .panel,.deskpage .fields>div,.deskpage .workflow-item,.deskpage .layout,.deskpage .workflow-list,.deskpage select,.deskpage input,.deskpage textarea,.money-view{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.deskpage .workflow-item strong{font-size:16px}.deskpage .panel>h2{margin-bottom:14px}
+.deskpage .hint{margin:8px 0}.deskpage textarea{width:100%;min-height:94px}#billText{min-height:230px;font:inherit;line-height:1.5}
+.deskpage select{width:100%;text-overflow:ellipsis}.deskpage summary{cursor:pointer;margin:14px 0 6px;font-size:14px;font-weight:600}
+.deskpage .workflow-item .secondary,.deskpage .workflow-item .soft,.deskpage .workflow-item .primary{padding:9px 12px;font-size:13px}
+.deskpage .workflow-item .workflow-actions{gap:7px}.deskpage .workflow-item button{overflow-wrap:anywhere;white-space:normal}
+.deskpage .workflow-list:empty{display:none}.deskpage .layout{align-items:start}.deskpage .panel>button{margin-top:12px}
+.deskpage .fields.two{grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr))}
+#resultsDesk button{text-align:left;overflow-wrap:anywhere}.goal-progress{padding:18px;border-radius:12px;background:var(--mint);margin:14px 0}.goal-progress strong{font-size:21px}
+.goal-progress progress{display:block;accent-color:var(--accent);width:100%;height:15px;margin:12px 0 6px}
+#recList .payment-grid+.workflow-actions{margin:5px 0 16px;justify-content:flex-end}
+#recList .workflow-actions button{font-size:13px;padding:9px 12px}
+aside nav button{min-height:37px}.proposal-editor .workflow-actions{margin-bottom:12px}
+@media(min-width:881px){body.folded aside{display:none}body.folded .shell{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:880px){
+ aside nav{display:none}body.more-open aside nav{display:grid;grid-template-columns:1fr 1fr;overflow:visible;gap:3px}
+ body.more-open aside nav button{font-size:13px;white-space:normal;padding:9px;min-width:0;text-align:left;justify-content:flex-start}
+ #dock{position:fixed;display:grid;grid-template-columns:repeat(5,1fr);bottom:0;left:0;right:0;background:var(--white);border-top:1px solid var(--line);padding:7px 5px calc(7px + env(safe-area-inset-bottom));z-index:50;box-shadow:0 -4px 18px #102e2410}
+ #dock button{padding:12px 1px;font-size:12px;min-height:44px}
+ main{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+ .deskbar{gap:2px;margin-bottom:14px}.deskbar button{padding:9px 6px;font-size:12px}
+ .deskpage .layout{display:grid;grid-template-columns:minmax(0,1fr)}
+ #toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+ input,select,textarea,.payment-grid input{font-size:16px}
+}
+@media screen{
+ .privacy :is(.money-view,.result-top h2,.breakdown,.metric,.paper-line,.proposal-paper p,.contract-body,.workflow-item small,.workflow-item>strong,.workflow-item-title small,.workflow-item .hint,.workflow-item summary,.payment-info,.goal-progress,.alerts,.reference,.catalog-value,.history-row>strong,.comparison,.amount-row,#billSummary,#paySummary,.catalog-value,.workflow-item-title>strong,#negWarnings,#calcAlerts,#recPreview,#roundHint,#minWarn,#entryOut,#parcelOut,#billText,#payPick,#propTerms,#contractTerms,#contractNotes,#propNotes,.deskpage details p,.partner-row input,#refHint){filter:blur(7px);user-select:none;pointer-events:none}
+ .privacy .money-view{color:transparent;text-shadow:none}
+}
+@media print{.deskbar,#dock,#backupNudge,.deskpage{display:none!important}}
+
+.deskpage textarea{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--white);color:var(--text);font:inherit;resize:vertical}.deskpage .panel>.fields{margin-top:14px}.deskpage .panel>div>label,.deskpage .panel>.fields label{margin-top:12px}.deskpage .panel>div>label{display:block}.deskpage .workflow-item details{margin-top:10px}.deskpage .workflow-item details button{margin:6px 4px 0 0}.deskpage .panel>div>input{max-width:100%}.deskbar button:focus-visible{outline-offset:0}

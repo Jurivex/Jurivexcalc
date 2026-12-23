@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='2.1.1';
+const VERSION='2.2.0';
 const releaseStore='jurivex-theme-v2';
 const asMoney=x=>Math.round((x+Number.EPSILON)*100)/100;
 const nonnegative=(...xs)=>{if(xs.some(x=>!Number.isFinite(x)||x<0))throw Error('Informe valores válidos e não negativos.')};
@@ -174,6 +174,6 @@ async function checkVersion(manual=false){
  }catch{if(manual){setText('versionStatus','Não foi possível verificar. Confirme sua conexão.');showToast('Não foi possível verificar a atualização.')}}
 }
 $('checkVersion').onclick=()=>checkVersion(true);
-$('reloadVersion').onclick=()=>{if(!remoteVersion)return;if(propIds.some(id=>!['propDate','propAmount','propExpenses'].includes(id)&&$(id).value.trim())&&!confirm('Os dados da proposta não são salvos. Atualizar mesmo assim?'))return;const url=new URL(location.href);url.searchParams.set('v',remoteVersion);location.assign(url.href)};
+$('reloadVersion').onclick=()=>{if(!remoteVersion)return;if(propIds.some(id=>!['propDate','propAmount','propExpenses'].includes(id)&&$(id).value.trim())&&!confirm('Confira o salvamento do rascunho. Atualizar agora?'))return;const url=new URL(location.href);url.searchParams.set('v',remoteVersion);location.assign(url.href)};
 if(location.protocol==='https:'||location.protocol==='http:'){checkVersion();setInterval(checkVersion,300000);window.addEventListener('focus',()=>checkVersion())}
 computeTax();computeHour();computeSuccess();computeSplit();renderProposal();

@@ -24,7 +24,7 @@ function proposalPdf(data) {
   function page(){
     ops=[];pages.push(ops);
     rect(0,0,595,7,green);
-    draw('PROPOSTA DE HONORÁRIOS',46,42,10,true,green);
+    draw(data.receipt?'RECIBO DE HONORÁRIOS':'PROPOSTA DE HONORÁRIOS',46,42,10,true,green);
     draw(encode(data.Date),549,42,10,false,muted,true);
     rect(46,55,503,1,'0.81 0.86 0.83');y=82;
   }
@@ -56,6 +56,15 @@ function proposalPdf(data) {
   if(data.Oab)paragraph(data.Oab,10,false,muted,14);
   if(data.Contact)paragraph(data.Contact,10,false,muted,14);
   y+=16;
+  if(data.receipt){
+    paragraph('Recibo nº '+data.number,17,true,green,25);y+=10;
+    section('VALOR RECEBIDO',data.amount+' ('+data.words+').');
+    section('DECLARAÇÃO','Recebi de '+data.client+' a quantia acima, referente a '+data.service+'.');
+    section('PAGAMENTO',data.detail);
+    section('SALDO',data.balance);
+    need(110);paragraph('Este recibo abrange apenas o valor indicado acima.',10,false,muted);
+    y+=45;rect(46,y,240,1,muted);draw('Assinatura do recebedor',46,y+16,10,false,muted);
+  }else{
   section('CLIENTE',data.Client);
   section('ESCOPO DOS SERVIÇOS',data.Service);
   need(134);draw('INVESTIMENTO',46,y,10,true,green);y+=12;
@@ -71,6 +80,7 @@ function proposalPdf(data) {
   need(108);paragraph('Validade: '+data.Valid+'.',11,true,green);
   y+=5;paragraph(data.disclaimer,9,false,muted,13);
   y+=30;rect(46,y,221,1,muted);draw('Advogado / escritório',46,y+15,10,false,muted);
+  }
   const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(5+2*i)+' 0 R').join(' ')+'] >>',
     ...['Helvetica','Helvetica-Bold'].map(f=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' /Encoding /WinAnsiEncoding >>')];
   pages.forEach((p,i)=>{
